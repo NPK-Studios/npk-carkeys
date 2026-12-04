@@ -1,3 +1,6 @@
+local L = Bridge.Locale.create(cache.resource)
+L.load(Config.Language or Bridge.Config.Language)
+
 local item = Config.KeyItem
 
 local function trim(plate)
@@ -157,13 +160,13 @@ Bridge.Framework.registerItem(Config.KeyItem, function(src, _, data)
         end
     end
     if not closest then
-        return Bridge.Notify.showNotify(src, 'Pojazd jest za daleko', 'error')
+        return Bridge.Notify.showNotify(src, L.t('tooFar'), 'error')
     end
     if not hasKeys(src, plate) then
-        return Bridge.Notify.showNotify(src, 'Ten kluczyk już nie działa', 'error')
+        return Bridge.Notify.showNotify(src, L.t('keyExpired'), 'error')
     end
     local state = setLock(closest, NetworkGetNetworkIdFromEntity(closest))
-    Bridge.Notify.showNotify(src, (state == 'locked' and 'Zamknąłeś pojazd %s' or 'Otworzyłeś pojazd %s'):format(plate), 'success')
+    Bridge.Notify.showNotify(src, L.t(state, plate), 'success')
 end)
 
 Bridge.Callback.register('npk-carkeys:hasKeys', function(src, netId)
@@ -208,8 +211,8 @@ RegisterNetEvent('npk-carkeys:AddKeys', function(plate)
     if not isAdmin(src) then return end
     plate = trim(plate)
     if createKeys(src, plate) then
-        Bridge.Notify.showNotify(src, ('Dodano kluczyki do pojazdu %s'):format(plate), 'success')
-        log(src, 'Utworzenie kluczyków', ('%s otrzymał kluczyki do pojazdu %s'):format(Bridge.Framework.getPlayerName(src) or src, plate))
+        Bridge.Notify.showNotify(src, L.t('keysAdded', plate), 'success')
+        log(src, L.t('logCreateTitle'), L.t('logGotKeys', Bridge.Framework.getPlayerName(src) or src, plate))
     end
 end)
 
@@ -217,7 +220,7 @@ RegisterNetEvent('npk-carkeys:RemoveKeys', function(plate)
     local src = source
     if not isAdmin(src) then return end
     removeKeys(plate)
-    log(src, 'Usunięcie kluczyków', ('%s usunął kluczyki do pojazdu %s'):format(Bridge.Framework.getPlayerName(src) or src, trim(plate)))
+    log(src, L.t('logRemoveTitle'), L.t('logRemovedKeys', Bridge.Framework.getPlayerName(src) or src, trim(plate)))
 end)
 
 local function closestVehicle(src, distance)
@@ -235,21 +238,21 @@ end
 if Config.KeysCommand then
     RegisterCommand(Config.KeysCommand, function(src, args)
         local console = src == 0
-        local admin = console and 'Konsola' or ('%s (%s)'):format(GetPlayerName(src) or '?', src)
+        local admin = console and L.t('console') or ('%s (%s)'):format(GetPlayerName(src) or '?', src)
         local function result(ok, msg)
-            print(('[npk-carkeys] %s %s: %s'):format(admin, ok and 'DAŁ KLUCZYKI' or 'NIE DAŁ KLUCZYKÓW', msg))
+            print(('[npk-carkeys] %s %s: %s'):format(admin, L.t(ok and 'cmdGave' or 'cmdNotGave'), msg))
             if not console then Bridge.Notify.showNotify(src, msg, ok and 'success' or 'error') end
         end
 
         if not console and not isAdmin(src) then
-            return print(('[npk-carkeys] %s NIE DAŁ KLUCZYKÓW: brak uprawnień'):format(admin))
+            return print(('[npk-carkeys] %s %s: %s'):format(admin, L.t('cmdNotGave'), L.t('cmdNoPerm')))
         end
 
         local target = tonumber(args[1])
         if target and GetPlayerName(target) then
             table.remove(args, 1)
         elseif console then
-            return result(false, ('podaj ID gracza online: %s <id> [tablica]'):format(Config.KeysCommand))
+            return result(false, L.t('cmdConsoleId', Config.KeysCommand))
         else
             target = src
         end
@@ -258,7 +261,7 @@ if Config.KeysCommand then
         if plate == '' then
             local vehicle = closestVehicle(target, 5.0)
             if not vehicle then
-                return result(false, ('gracz %s nie stoi przy żadnym aucie, podaj tablicę'):format(target))
+                return result(false, L.t('cmdNoVehicle', target))
             end
             plate = trim(GetVehicleNumberPlateText(vehicle))
         end
@@ -266,13 +269,13 @@ if Config.KeysCommand then
 
         local name = ('%s (%s)'):format(Bridge.Framework.getPlayerName(target) or GetPlayerName(target), target)
         if not createKeys(target, plate) then
-            return result(false, ('%s nie ma miejsca w ekwipunku na kluczyki %s'):format(name, plate))
+            return result(false, L.t('cmdNoSpace', name, plate))
         end
         if target ~= src then
-            Bridge.Notify.showNotify(target, ('Otrzymałeś kluczyki do pojazdu %s'):format(plate), 'success')
+            Bridge.Notify.showNotify(target, L.t('keysReceived', plate), 'success')
         end
-        result(true, ('%s dostał kluczyki do pojazdu %s'):format(name, plate))
-        log(not console and src or nil, 'Utworzenie kluczyków', ('%s dał %s kluczyki do pojazdu %s'):format(admin, name, plate))
+        result(true, L.t('cmdDone', name, plate))
+        log(not console and src or nil, L.t('logCreateTitle'), L.t('logGaveKeys', admin, name, plate))
     end, false)
 end
 

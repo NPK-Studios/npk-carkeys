@@ -1,5 +1,7 @@
 Config = {}
 
+Config.Language = 'pl'
+
 Config.KeyItem = 'car_keys'
 
 Config.Keys = {

@@ -15,13 +15,18 @@ interface VehicleState {
   distance: number
 }
 
+type LabelKey = 'remote' | 'lock' | 'unlock' | 'trunk' | 'engine' | 'horn' | 'lights' | 'find'
+type Labels = Record<LabelKey, string>
+
 type NuiMessage =
-  | { action: 'open' | 'update'; data: VehicleState }
+  | { action: 'open'; data: VehicleState; labels?: Partial<Labels> }
+  | { action: 'update'; data: VehicleState }
   | { action: 'close' }
 
 const resource = window.GetParentResourceName?.() ?? 'npk-carkeys'
 const visible = ref(false)
 const state = ref<VehicleState>({ plate: '', model: '', locked: true, engine: false, lights: false, trunk: false, inRange: true, distance: 0 })
+const labels = ref<Labels>({ remote: 'Pilot', lock: 'Zamknij', unlock: 'Otwórz', trunk: 'Bagażnik', engine: 'Zdalny start silnika', horn: 'Klakson', lights: 'Światła', find: 'Znajdź pojazd' })
 const pressed = ref<Action | ''>('')
 const led = ref<Led>('')
 let pressTimer: ReturnType<typeof setTimeout> | undefined
@@ -61,6 +66,7 @@ const close = () => post<boolean>('close')
 function onMessage({ data }: MessageEvent<NuiMessage>) {
   if (data.action === 'open') {
     state.value = data.data
+    if (data.labels) labels.value = { ...labels.value, ...data.labels }
     visible.value = true
     clearTimeout(ledTimer)
     ledTimer = setTimeout(() => {
@@ -94,7 +100,7 @@ onBeforeUnmount(() => {
     <Transition name="key">
       <div v-if="visible" class="remote" :class="{ far: !inRange, locked: state.locked, open: !state.locked }">
 
-        <svg class="fob" viewBox="0 0 240 470" role="group" aria-label="Pilot">
+        <svg class="fob" viewBox="0 0 240 470" role="group" :aria-label="labels.remote">
           <defs>
             <filter id="grain" x="0" y="0" width="100%" height="100%">
               <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="4" result="noise" />
@@ -168,7 +174,7 @@ onBeforeUnmount(() => {
           <circle style="--i: 0" class="led" :class="led" cx="120" cy="98" r="2.6" />
 
           <g style="--i: 1" class="btn b-lock" :class="{ down: pressed === 'lock', active: state.locked, dis: disabled('lock') }" @click="run('lock')">
-            <title>Zamknij</title>
+            <title>{{ labels.lock }}</title>
             <circle class="well" cx="82" cy="150" r="30.5" />
             <g class="press"><circle class="cap" cx="82" cy="150" r="27" />
               <g class="ico" transform="translate(69.4 137) scale(0.9)">
@@ -178,7 +184,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 2" class="btn b-unlock" :class="{ down: pressed === 'unlock', active: !state.locked, dis: disabled('unlock') }" @click="run('unlock')">
-            <title>Otwórz</title>
+            <title>{{ labels.unlock }}</title>
             <circle class="well" cx="158" cy="150" r="30.5" />
             <g class="press"><circle class="cap" cx="158" cy="150" r="27" />
               <g class="ico" transform="translate(145.4 137) scale(0.9)">
@@ -188,7 +194,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 3" class="btn b-trunk" :class="{ down: pressed === 'trunk', active: state.trunk, dis: disabled('trunk') }" @click="run('trunk')">
-            <title>Bagażnik</title>
+            <title>{{ labels.trunk }}</title>
             <rect class="well" x="48" y="201" width="144" height="56" rx="28" />
             <g class="press"><rect class="cap" x="52" y="205" width="136" height="48" rx="24" />
               <g class="ico" transform="translate(102 213.5)">
@@ -198,7 +204,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 4" class="btn b-engine" :class="{ down: pressed === 'engine', active: state.engine, dis: disabled('engine') }" @click="run('engine')">
-            <title>Zdalny start silnika</title>
+            <title>{{ labels.engine }}</title>
             <circle class="well" cx="86" cy="300" r="26.5" />
             <g class="press"><circle class="cap" cx="86" cy="300" r="23" />
               <g class="ico" transform="translate(74 288)">
@@ -208,7 +214,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 5" class="btn panic" :class="{ down: pressed === 'horn', dis: disabled('horn') }" @click="run('horn')">
-            <title>Klakson</title>
+            <title>{{ labels.horn }}</title>
             <circle class="well" cx="154" cy="300" r="26.5" />
             <g class="press"><circle class="cap" cx="154" cy="300" r="23" />
               <g class="ico" transform="translate(141 288)">
@@ -218,7 +224,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 6" class="btn small" :class="{ down: pressed === 'lights', active: state.lights, dis: disabled('lights') }" @click="run('lights')">
-            <title>Światła</title>
+            <title>{{ labels.lights }}</title>
             <rect class="well" x="63" y="347" width="54" height="30" rx="15" />
             <g class="press"><rect class="cap" x="66" y="350" width="48" height="24" rx="12" />
               <g class="ico" transform="translate(82.8 354.8) scale(0.6)">
@@ -228,7 +234,7 @@ onBeforeUnmount(() => {
           </g>
 
           <g style="--i: 7" class="btn small" :class="{ down: pressed === 'find' }" @click="run('find')">
-            <title>Znajdź pojazd</title>
+            <title>{{ labels.find }}</title>
             <rect class="well" x="123" y="347" width="54" height="30" rx="15" />
             <g class="press"><rect class="cap" x="126" y="350" width="48" height="24" rx="12" />
               <g class="ico" transform="translate(142.8 354.8) scale(0.6)">

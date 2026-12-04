@@ -1,3 +1,6 @@
+local L = Bridge.Locale.create(cache.resource)
+L.load(Config.Language or Bridge.Config.Language)
+
 local function trim(vehicle)
     return (GetVehicleNumberPlateText(vehicle) or ''):match('^%s*(.-)%s*$')
 end
@@ -41,11 +44,11 @@ local function toggleLocks()
 
     local result, plate = Bridge.Callback.await('npk-carkeys:toggleLocks', VehToNet(vehicle))
     if result == 'nokeys' then
-        notify('Nie masz kluczyków do tego pojazdu', 'error')
+        notify(L.t('noKeys'), 'error')
     elseif result == 'locked' then
-        notify(('Zamknąłeś pojazd %s'):format(plate), 'success')
+        notify(L.t('locked', plate), 'success')
     elseif result == 'unlocked' then
-        notify(('Otworzyłeś pojazd %s'):format(plate), 'success')
+        notify(L.t('unlocked', plate), 'success')
     end
 end
 
@@ -54,12 +57,12 @@ local function toggleEngine()
     local vehicle = cache.vehicle
     if not vehicle or GetPedInVehicleSeat(vehicle, -1) ~= cache.ped then return end
     if not Bridge.Callback.await('npk-carkeys:hasKeys', VehToNet(vehicle)) then
-        return notify('Nie masz kluczyków do tego pojazdu', 'error')
+        return notify(L.t('noKeys'), 'error')
     end
     if not IsEntityAMissionEntity(vehicle) then SetEntityAsMissionEntity(vehicle, true, true) end
     local running = GetIsVehicleEngineRunning(vehicle)
     SetVehicleEngineOn(vehicle, not running, false, true)
-    notify(running and 'Wyłączyłeś silnik' or 'Włączyłeś silnik', 'inform')
+    notify(L.t(running and 'engineOff' or 'engineOn'), 'inform')
 end
 
 local function lockpick()
@@ -69,7 +72,7 @@ local function lockpick()
     if not hotwire then
         vehicle = lib.getClosestVehicle(GetEntityCoords(cache.ped), 4.0, false)
         if not vehicle or GetVehicleDoorLockStatus(vehicle) <= 1 then
-            return notify('W pobliżu nie ma zamkniętego pojazdu', 'error')
+            return notify(L.t('noLockedNearby'), 'error')
         end
     end
 
@@ -80,14 +83,14 @@ local function lockpick()
     Bridge.Anim.Stop(cache.ped, dict, name)
 
     if not Bridge.Callback.await('npk-carkeys:lockpick', VehToNet(vehicle), success) then
-        return notify('Nie udało się', 'error')
+        return notify(L.t('failed'), 'error')
     end
     if hotwire then
         if not IsEntityAMissionEntity(vehicle) then SetEntityAsMissionEntity(vehicle, true, true) end
         SetVehicleEngineOn(vehicle, true, false, true)
-        notify('Odpaliłeś pojazd na krótko', 'success')
+        notify(L.t('hotwired'), 'success')
     else
-        notify(('Otworzyłeś pojazd %s'):format(trim(vehicle)), 'success')
+        notify(L.t('unlocked', trim(vehicle)), 'success')
     end
 end
 
@@ -174,6 +177,14 @@ local function clickFob()
     end)
 end
 
+local function uiLabels()
+    local labels = {}
+    for _, key in ipairs({ 'remote', 'lock', 'unlock', 'trunk', 'engine', 'horn', 'lights', 'find' }) do
+        labels[key] = L.t('ui.' .. key)
+    end
+    return labels
+end
+
 local function closeRemote()
     if not remote.plate then return end
     remote.plate, remote.vehicle = nil, nil
@@ -184,9 +195,9 @@ end
 
 local function openRemote(plate)
     local vehicle = findByPlate(plate)
-    if not vehicle then return notify('Pojazd jest poza zasięgiem', 'error') end
+    if not vehicle then return notify(L.t('outOfRange'), 'error') end
     remote.plate, remote.vehicle = plate, vehicle
-    SendNUIMessage({ action = 'open', data = remoteState() })
+    SendNUIMessage({ action = 'open', data = remoteState(), labels = uiLabels() })
     SetNuiFocus(true, true)
     CreateThread(function()
         while remote.plate == plate do
@@ -226,7 +237,7 @@ local remoteHandlers = {
     find = function(vehicle)
         local coords = GetEntityCoords(vehicle)
         SetNewWaypoint(coords.x, coords.y)
-        notify(('Pojazd jest %s m od ciebie, ustawiono GPS'):format(math.floor(#(GetEntityCoords(cache.ped) - coords))), 'inform')
+        notify(L.t('found', math.floor(#(GetEntityCoords(cache.ped) - coords))), 'inform')
         if #(GetEntityCoords(cache.ped) - coords) <= Config.KeyUI.range then
             CreateThread(function() TriggerEvent('npk-carkeys:lockEffect', VehToNet(vehicle)) end)
         end
@@ -239,9 +250,9 @@ RegisterNUICallback('action', function(data, cb)
     if action ~= 'find' then clickFob() end
     local ok = Bridge.Callback.await('npk-carkeys:remote', VehToNet(vehicle), action)
     if not ok then
-        notify(action ~= 'find' and remoteState().inRange == false and 'Pojazd jest poza zasięgiem pilota' or 'Ten kluczyk nie działa', 'error')
+        notify(L.t(action ~= 'find' and remoteState().inRange == false and 'remoteOutOfRange' or 'keyInvalid'), 'error')
     elseif ok == 'locked' then
-        notify('Pojazd jest zamknięty, najpierw go otwórz', 'error')
+        notify(L.t('lockedFirst'), 'error')
     elseif remoteHandlers[action] then
         remoteHandlers[action](vehicle)
     end
@@ -280,7 +291,7 @@ end
 if not Config.KeyUI.enable then
     lib.addKeybind({
         name = 'npk_carkeys_lock',
-        description = 'Zamknij / otwórz pojazd',
+        description = L.t('bindLock'),
         defaultKey = Config.Keys.lock,
         onReleased = toggleLocks,
     })
@@ -288,7 +299,7 @@ end
 
 lib.addKeybind({
     name = 'npk_carkeys_engine',
-    description = 'Włącz / wyłącz silnik',
+    description = L.t('bindEngine'),
     defaultKey = Config.Keys.engine,
     onReleased = toggleEngine,
 })
@@ -304,7 +315,7 @@ end)
 
 CreateThread(function()
     if GetResourceState('ox_inventory') ~= 'started' then return end
-    pcall(function() exports.ox_inventory:displayMetadata({ plate = 'Rejestracja' }) end)
+    pcall(function() exports.ox_inventory:displayMetadata({ plate = L.t('metaPlate') }) end)
 end)
 
 AddEventHandler('onResourceStop', function(name)

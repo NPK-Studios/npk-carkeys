@@ -25,8 +25,10 @@ ui_page 'web/dist/index.html'
 
 files {
     'web/dist/**',
+    'locales/*.json',
 }
 
 escrow_ignore {
     'shared/config.lua',
+    'locales/*.json',
 }
