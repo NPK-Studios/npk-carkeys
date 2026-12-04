@@ -15,6 +15,7 @@ A vehicle key system for FiveM servers by NPK Studios. Keys are real inventory i
 - Locked ambient NPC vehicles, with the option to carjack drivers
 - Lockpick item with a skill check, consumed and validated server-side
 - Admin command `/givekeys` with Discord webhook logging
+- Translations: PL, EN, RU, UK (notifications, logs and key fob UI)
 - Exports and events for integration with other scripts
 - Server-side validation of every action (distance, key ownership, allowed actions)
 
@@ -51,7 +52,7 @@ cd web && npm i && npm run build
 ensure npk-carkeys
 ```
 
-7. Configure the script in `shared/config.lua` according to the [documentation](https://docs.npkstudios.pl/).
+7. Configure the script in `shared/config.lua` according to the [documentation](https://docs.npkstudios.pl/). Pick your language with `Config.Language` (`'pl'`, `'en'`, `'ru'` or `'uk'`); if it is not set, the language from `npk-bridge` is used.
 8. Restart your server, or run `refresh` and `ensure npk-carkeys` in the console.
 
 ## 🔧 Requirements
