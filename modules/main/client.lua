@@ -13,10 +13,6 @@ local function blocked()
     return cache.dead or cache.cuffed
 end
 
-local function hasKeyItem(vehicle)
-    return Bridge.Inventory.getItemCount(Config.KeyItem, { plate = trim(vehicle) }) > 0
-end
-
 local function setPedFlags(ped)
     SetPedConfigFlag(ped, 184, true)
     if Config.Engine.keepRunning then SetPedConfigFlag(ped, 241, true) end
@@ -25,24 +21,27 @@ end
 
 local function toggleLocks()
     if blocked() then return end
-    local vehicle = cache.vehicle
-    if not vehicle then
+    local function netOf(vehicle)
+        return vehicle and vehicle ~= 0 and NetworkGetEntityIsNetworked(vehicle) and VehToNet(vehicle) or nil
+    end
+    local candidates, fallback = {}, nil
+    if cache.vehicle then
+        fallback = netOf(cache.vehicle)
+        candidates[1] = fallback
+    else
         local coords = GetEntityCoords(cache.ped)
         for _, nearby in ipairs(lib.getNearbyVehicles(coords, Config.LockDistance, false)) do
-            if hasKeyItem(nearby.vehicle) then
-                vehicle = nearby.vehicle
-                break
-            end
+            candidates[#candidates + 1] = netOf(nearby.vehicle)
         end
-        vehicle = vehicle or lib.getClosestVehicle(coords, 5.0, false)
+        fallback = netOf(lib.getClosestVehicle(coords, 5.0, false))
     end
-    if not vehicle or vehicle == 0 then return end
+    if #candidates == 0 and not fallback then return end
 
     if not cache.vehicle then
         Bridge.Anim.Play({ dict = 'anim@mp_player_intmenu@key_fob@', name = 'fob_click_fp', duration = 500, flag = 49 })
     end
 
-    local result, plate = Bridge.Callback.await('npk-carkeys:toggleLocks', VehToNet(vehicle))
+    local result, plate = Bridge.Callback.await('npk-carkeys:toggleLocks', candidates, fallback)
     if result == 'nokeys' then
         notify(L.t('noKeys'), 'error')
     elseif result == 'locked' then

@@ -17,7 +17,7 @@ end
 
 local function removeOwnKeys(src, plate)
     for _, key in pairs(keySlots(src, plate)) do
-        Bridge.Inventory.removeItem(src, item, 1, nil, key.slot)
+        Bridge.Inventory.removeItem(src, item, 1, key.metadata, key.slot)
     end
 end
 
@@ -79,7 +79,7 @@ local function hasKeys(src, plate, engine)
 
     for _, key in pairs(mine) do
         if stamp(key) < best then
-            Bridge.Inventory.removeItem(src, item, 1, nil, key.slot)
+            Bridge.Inventory.removeItem(src, item, 1, key.metadata, key.slot)
         end
     end
     return true
@@ -97,9 +97,6 @@ local function near(src, entity, distance)
 end
 
 local function isAdmin(src)
-    if GetResourceState('npk-admin') == 'started' then
-        return exports['npk-admin']:hasPerm(src, 'carkeys') == true
-    end
     return IsPlayerAceAllowed(src, Config.AdminAce)
 end
 
@@ -118,9 +115,19 @@ local function setLock(vehicle, netId, lock)
     return lock and 'locked' or 'unlocked'
 end
 
-Bridge.Callback.register('npk-carkeys:toggleLocks', function(src, netId)
-    local vehicle
-    vehicle, netId = vehicleFromNet(netId)
+Bridge.Callback.register('npk-carkeys:toggleLocks', function(src, netIds, fallbackId)
+    if type(netIds) ~= 'table' then netIds = {} end
+    for i = 1, math.min(#netIds, 32) do
+        local vehicle, netId = vehicleFromNet(netIds[i])
+        if vehicle and near(src, vehicle, Config.LockDistance + 5.0) then
+            local plate = trim(GetVehicleNumberPlateText(vehicle))
+            if #keySlots(src, plate) > 0 then
+                if not hasKeys(src, plate) then return 'nokeys' end
+                return setLock(vehicle, netId), plate
+            end
+        end
+    end
+    local vehicle, netId = vehicleFromNet(fallbackId)
     if not vehicle or not near(src, vehicle, Config.LockDistance + 5.0) then return end
     local plate = trim(GetVehicleNumberPlateText(vehicle))
     if not hasKeys(src, plate) then return 'nokeys' end
@@ -143,8 +150,10 @@ Bridge.Callback.register('npk-carkeys:remote', function(src, netId, action)
     return true
 end)
 
-Bridge.Framework.registerItem(Config.KeyItem, function(src, _, data)
-    local plate = trim(type(data) == 'table' and data.metadata and data.metadata.plate)
+Bridge.Framework.registerItem(Config.KeyItem, function(src, item, data)
+    data = type(data) == 'table' and data or item
+    local meta = type(data) == 'table' and (data.metadata or data.info)
+    local plate = trim(type(meta) == 'table' and meta.plate)
     if plate == '' then return end
     if Config.KeyUI.enable then
         return TriggerClientEvent('npk-carkeys:openRemote', src, plate)
